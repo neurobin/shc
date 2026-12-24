@@ -24,5 +24,14 @@ AC_FUNC_MKTIME
 AC_FUNC_REALLOC
 AC_CHECK_FUNCS([memset putenv strchr strdup strrchr])
 
+# Only the script-size warning needs this query. Do not run target code.
+AC_CACHE_CHECK([for sysconf(_SC_ARG_MAX)], [shc_cv_sysconf_arg_max], [
+  AC_LINK_IFELSE([AC_LANG_PROGRAM([[#include <unistd.h>]],
+    [[return (sysconf)(_SC_ARG_MAX) < 0;]])],
+    [shc_cv_sysconf_arg_max=yes], [shc_cv_sysconf_arg_max=no])
+])
+AS_IF([test "x$shc_cv_sysconf_arg_max" = xyes],
+  [AC_DEFINE([HAVE_SYSCONF_ARG_MAX], [1], [Can query _SC_ARG_MAX with sysconf.])],
+  [AC_DEFINE([HAVE_SYSCONF_ARG_MAX], [0])])
 
 AC_OUTPUT(Makefile src/Makefile)

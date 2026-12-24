@@ -117,6 +117,15 @@ static const char * help[] = {
 #include <time.h>
 #include <unistd.h>
 
+/* Standalone builds do not have the configure link check. */
+#ifndef HAVE_SYSCONF_ARG_MAX
+# ifdef _SC_ARG_MAX
+#  define HAVE_SYSCONF_ARG_MAX 1
+# else
+#  define HAVE_SYSCONF_ARG_MAX 0
+# endif
+#endif
+
 #define SIZE 4096
 
 static char * file;
@@ -1079,7 +1088,6 @@ char * read_script(char * file)
 	FILE * i;
 	char * text;
 	int cnt, l;
-	long arg_max;
 
 	text = malloc(SIZE);
 	if (!text)
@@ -1102,8 +1110,8 @@ char * read_script(char * file)
 		return NULL;
 	text[l] = '\0';
 
-	/* Check current System ARG_MAX limit. */
-	arg_max = sysconf(_SC_ARG_MAX);
+#if HAVE_SYSCONF_ARG_MAX
+	long arg_max = sysconf(_SC_ARG_MAX);
 	if (arg_max > 0 && l > 0.80 * arg_max) {
 		fprintf(stderr, "%s: WARNING!!\n"
 "   Scripts of length near to (or higher than) the current System limit on\n"
@@ -1112,6 +1120,7 @@ char * read_script(char * file)
 "   and your script \"%s\" is %d bytes length.\n",
 		my_name, arg_max, file, l);
 	}
+#endif
 	return text;
 }
 
