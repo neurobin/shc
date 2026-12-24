@@ -42,20 +42,19 @@ shc -H -f script.sh -o binary # Untraceable binary, does not require root (only 
 
 ### Script interpreters
 
-Use a shebang that names the interpreter directly, such as `#!/bin/bash` or
-`#!/bin/sh`. To find Bash on your system, run `command -v bash` and use the
-absolute path it prints after `#!` on the first line of the script. For example,
-if it prints `/bin/bash`:
+To choose an interpreter by path, start the script with a shebang such as
+`#!/bin/bash` or `#!/bin/sh`. Run `command -v bash` to find Bash on your
+system. If it prints `/bin/bash`, for example, use that path on the first line.
 
 ```bash
 #!/bin/bash
 printf 'Hello, world!\n'
 ```
 
-`#!/usr/bin/env bash` is not supported by automatic interpreter detection: shc
-recognizes `env` as the interpreter and reports `Unknown shell (env)` rather
-than looking up Bash through `PATH`. The compiled program still needs the
-interpreter at the path specified in the shebang when it runs.
+If `#!/usr/bin/env bash` produces `Unknown shell (env)`, use a direct path
+as shown above. Versions of shc that support this shebang look up Bash
+on `PATH` at compile time. In either case, the compiled program needs Bash
+at the selected path when it runs.
 
 Built-in defaults are available for the interpreter names `sh`, `dash`, `bash`,
 `zsh`, `bsh`, `Rsh`, `ksh`, `tsh`, `ash`, `csh`, `tcsh`, `rc`, and `perl`.

@@ -19,7 +19,7 @@ Generated C source code is saved in a file with the extension `.x.c` or in a fil
 If you supply an expiration date with the `-e` option, the compiled binary will refuse to run after the date specified. 
 The message **Please contact your provider** will be displayed instead. This message can be changed with the `-m` option.
 
-Interpreter selection and built-in defaults are described under SCRIPT INTERPRETERS.
+You can compile any kind of shell script, but you need to supply valid `-i`, `-x` and `-l` options.
 
 The compiled binary will still be dependent on the shell specified in the first line of the shell code (i.e. `#!/bin/sh`),
 thus **shc** does not create completely independent binaries.
@@ -34,20 +34,19 @@ You can use it if you wish to distribute your scripts but don't want them to be 
 
 # SCRIPT INTERPRETERS
 
-Use a shebang that names the interpreter directly, such as `#!/bin/bash` or
-`#!/bin/sh`. To find Bash on your system, run `command -v bash` and use the
-absolute path it prints after `#!` on the first line of the script. For example,
-if it prints `/bin/bash`:
+To choose an interpreter by path, start the script with a shebang such as
+`#!/bin/bash` or `#!/bin/sh`. Run `command -v bash` to find Bash on your
+system. If it prints `/bin/bash`, for example, use that path on the first line.
 
 ```bash
 #!/bin/bash
 printf 'Hello, world!\n'
 ```
 
-`#!/usr/bin/env bash` is not supported by automatic interpreter detection: **shc**
-recognizes `env` as the interpreter and reports `Unknown shell (env)` rather
-than looking up Bash through `PATH`. The compiled program still needs the
-interpreter at the path specified in the shebang when it runs.
+If `#!/usr/bin/env bash` produces `Unknown shell (env)`, use a direct path
+as shown above. Versions of **shc** that support this shebang look up Bash
+on `PATH` at compile time. In either case, the compiled program needs Bash
+at the selected path when it runs.
 
 Built-in defaults are available for the interpreter names `sh`, `dash`, `bash`,
 `zsh`, `bsh`, `Rsh`, `ksh`, `tsh`, `ash`, `csh`, `tcsh`, `rc`, and `perl`.

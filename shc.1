@@ -25,7 +25,8 @@ The message \f[B]Please contact your provider\f[] will be displayed
 instead.
 This message can be changed with the \f[C]\-m\f[] option.
 .PP
-Interpreter selection and built-in defaults are described under SCRIPT INTERPRETERS.
+You can compile any kind of shell script, but you need to supply valid
+\f[C]\-i\f[], \f[C]\-x\f[] and \f[C]\-l\f[] options.
 .PP
 The compiled binary will still be dependent on the shell specified in
 the first line of the shell code (i.e.
@@ -47,24 +48,23 @@ modification or inspection.
 You can use it if you wish to distribute your scripts but don\[aq]t want
 them to be easily readable by other people.
 .SH SCRIPT INTERPRETERS
-Use a shebang that names the interpreter directly, such as
-\f[CR]#!/bin/bash\f[R] or \f[CR]#!/bin/sh\f[R].
-To find Bash on your system, run \f[CR]command \-v bash\f[R] and use the
-absolute path it prints after \f[CR]#!\f[R] on the first line of the
-script.
-For example, if it prints \f[CR]/bin/bash\f[R]:
+To choose an interpreter by path, start the script with a shebang such
+as \f[CR]#!/bin/bash\f[R] or \f[CR]#!/bin/sh\f[R].
+Run \f[CR]command \-v bash\f[R] to find Bash on your system.
+If it prints \f[CR]/bin/bash\f[R], for example, use that path on the
+first line.
 .IP
 .EX
 \f[I]#!/bin/bash\f[R]
 printf \(aqHello, world!\(rsn\(aq
 .EE
 .PP
-\f[CR]#!/usr/bin/env bash\f[R] is not supported by automatic interpreter
-detection: \f[B]shc\f[R] recognizes \f[CR]env\f[R] as the interpreter
-and reports \f[CR]Unknown shell (env)\f[R] rather than looking up Bash
-through \f[CR]PATH\f[R].
-The compiled program still needs the interpreter at the path specified
-in the shebang when it runs.
+If \f[CR]#!/usr/bin/env bash\f[R] produces \f[CR]Unknown shell (env)\f[R],
+use a direct path as shown above.
+Versions of \f[B]shc\f[R] that support this shebang look up Bash on
+\f[CR]PATH\f[R] at compile time.
+In either case, the compiled program needs Bash at the selected path
+when it runs.
 .PP
 Built\-in defaults are available for the interpreter names
 \f[CR]sh\f[R], \f[CR]dash\f[R], \f[CR]bash\f[R], \f[CR]zsh\f[R],
