@@ -42,8 +42,18 @@ code > span.er { color: #ff0000; font-weight: bold; }
 <p><strong>shc</strong> creates a stripped binary executable version of the script specified with <code>-f</code> on the command line.</p>
 <p>The binary version will get a <code>.x</code> extension appended by default if <em>outfile</em> is not defined with [-o <em>outfile</em>] option and will usually be a bit larger in size than the original ascii code. Generated C source code is saved in a file with the extension <code>.x.c</code> or in a file specified with appropriate option.</p>
 <p>If you supply an expiration date with the <code>-e</code> option, the compiled binary will refuse to run after the date specified. The message <strong>Please contact your provider</strong> will be displayed instead. This message can be changed with the <code>-m</code> option.</p>
-<p>You can compile any kind of shell script, but you need to supply valid <code>-i</code>, <code>-x</code> and <code>-l</code> options.</p>
-<p>The compiled binary will still be dependent on the shell specified in the first line of the shell code (i.e. <code>#!/bin/sh</code>), thus <strong>shc</strong> does not create completely independent binaries.</p>
+<p>For interpreters without built-in defaults, supply the
+<code>-i</code>, <code>-x</code> and <code>-l</code> options.</p>
+<p>The compiled binary still needs its interpreter. A direct shebang
+such as <code>#!/bin/sh</code> uses the path as written. For
+<code>#!/usr/bin/env bash</code>, <strong>shc</strong> searches the
+build machine’s <code>PATH</code> for Bash and stores its absolute path.
+The binary uses that path even with <code>-r</code> or a different
+runtime <code>PATH</code>.</p>
+<p>After <code>/usr/bin/env</code> or <code>/bin/env</code>,
+<strong>shc</strong> accepts a single interpreter name. It rejects
+options such as <code>env -S</code>, variable assignments and extra
+arguments.</p>
 <p><strong>shc</strong> itself is not a compiler such as cc, it rather encodes and encrypts a shell script and generates C source code with the added expiration capability. It then uses the system compiler to compile a stripped binary which behaves exactly like the original script. Upon execution, the compiled binary will decrypt and execute the code with the shell <code>-c</code> option. Unfortunately, it will not give you any speed improvement as a real C program would.</p>
 <p><strong>shc</strong>'s main purpose is to protect your shell scripts from modification or inspection. You can use it if you wish to distribute your scripts but don't want them to be easily readable by other people.</p>
 <h1 id="options">OPTIONS</h1>

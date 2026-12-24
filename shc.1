@@ -25,13 +25,20 @@ The message \f[B]Please contact your provider\f[] will be displayed
 instead.
 This message can be changed with the \f[C]\-m\f[] option.
 .PP
-You can compile any kind of shell script, but you need to supply valid
-\f[C]\-i\f[], \f[C]\-x\f[] and \f[C]\-l\f[] options.
+For interpreters without built-in defaults, supply the \f[CR]\-i\f[R],
+\f[CR]\-x\f[R] and \f[CR]\-l\f[R] options.
 .PP
-The compiled binary will still be dependent on the shell specified in
-the first line of the shell code (i.e.
-\f[C]#!/bin/sh\f[]), thus \f[B]shc\f[] does not create completely
-independent binaries.
+The compiled binary still needs its interpreter.
+A direct shebang such as \f[CR]#!/bin/sh\f[R] uses the path as written.
+For \f[CR]#!/usr/bin/env bash\f[R], \f[B]shc\f[R] searches the build
+machine\[cq]s \f[CR]PATH\f[R] for Bash and stores its absolute path.
+The binary uses that path even with \f[CR]\-r\f[R] or a different runtime
+\f[CR]PATH\f[R].
+.PP
+After \f[CR]/usr/bin/env\f[R] or \f[CR]/bin/env\f[R], \f[B]shc\f[R]
+accepts a single interpreter name.
+It rejects options such as \f[CR]env \-S\f[R], variable assignments and
+extra arguments.
 .PP
 \f[B]shc\f[] itself is not a compiler such as cc, it rather encodes and
 encrypts a shell script and generates C source code with the added
