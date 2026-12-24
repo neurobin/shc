@@ -131,6 +131,7 @@ static char * lsto;
 static char * opts;
 static char * text;
 static int verbose;
+static int csh_mode;
 static const char SETUID_line[] =
 "#define SETUID %d	/* Define as 1 to call setuid(0) at start of script */\n";
 static int SETUID_flag = 0;
@@ -493,6 +494,59 @@ static const char * RTC[] = {
 "}",
 "#endif /* DEBUGEXEC */",
 "",
+"#ifdef SHC_CSH",
+"#include <fcntl.h>",
+"",
+"/* BSD csh closes ordinary inherited descriptors before opening a script.",
+" * Descriptor 15 is reserved for its tty and survives until the file opens. */",
+"#define CSH_FD 15",
+"#define CSH_FILE \"/dev/fd/15\"",
+"",
+"static size_t write_script(int fd, size_t sent)",
+"{",
+"	while (sent < text_z - 1) {",
+"		ssize_t n = write(fd, text + sent, text_z - 1 - sent);",
+"		if (n < 0 && errno == EINTR)",
+"			continue;",
+"		if (n <= 0)",
+"			break;",
+"		sent += n;",
+"	}",
+"	return sent;",
+"}",
+"",
+"static int csh_script(void)",
+"{",
+"	int p[2];",
+"	size_t sent;",
+"",
+"	if (pipe(p) < 0 || fcntl(p[1], F_SETFL, O_NONBLOCK) < 0)",
+"		return -1;",
+"	/* Fill the pipe first. Only start a writer if the shell needs to",
+"	 * read some data before the rest of the script will fit. */",
+"	sent = write_script(p[1], 0);",
+"	if (sent < text_z - 1) {",
+"		pid_t pid;",
+"		if (errno != EAGAIN || fcntl(p[1], F_SETFL, 0) < 0)",
+"			return -1;",
+"		pid = fork();",
+"		if (pid < 0)",
+"			return -1;",
+"		if (!pid) {",
+"			close(p[0]);",
+"			_exit(write_script(p[1], sent) != text_z - 1);",
+"		}",
+"	}",
+"	close(p[1]);",
+"	if (p[0] != CSH_FD) {",
+"		if (dup2(p[0], CSH_FD) < 0)",
+"			return -1;",
+"		close(p[0]);",
+"	}",
+"	return 0;",
+"}",
+"#endif",
+"",
 "void rmarg(char ** argv, char * arg)",
 "{",
 "	for (; argv && *argv && *argv != arg; argv++);",
@@ -691,6 +745,22 @@ static const char * RTC[] = {
 "		arc4(chk2, chk2_z);",
 "		if ((chk2_z != tst2_z) || memcmp(tst2, chk2, tst2_z))",
 "			return tst2;",
+"#ifdef SHC_CSH",
+"		/* csh -c interprets the shebang as history and comments as",
+"		 * commands on a tty. Read a script file and preserve stdin. */",
+"		if (isatty(STDIN_FILENO)) {",
+"			if (csh_script() < 0)",
+"				return CSH_FILE;",
+"			j = 0;",
+"			varg[j++] = argv[0];",
+"			if (*opts)",
+"				varg[j++] = opts;",
+"			varg[j++] = lsto;",
+"			varg[j++] = CSH_FILE;",
+"			i = ret;",
+"			goto append_args;",
+"		}",
+"#endif",
 "		/* Prepend hide_z spaces to script text to hide it. */",
 "		scrpt = malloc(hide_z + text_z);",
 "		if (!scrpt)",
@@ -722,6 +792,9 @@ static const char * RTC[] = {
 "	if (*lsto)",
 "		varg[j++] = lsto;	/* Option meaning last option */",
 "	i = (ret > 1) ? ret : 0;	/* Args numbering correction */",
+"#ifdef SHC_CSH",
+"append_args:",
+"#endif",
 "	while (i < argc)",
 "		varg[j++] = argv[i++];	/* Main run-time arguments */",
 "	varg[j] = 0;			/* NULL terminated array */",
@@ -1003,8 +1076,8 @@ struct {
 	{ "ksh",  "-c", "",   "exec '%s' \"$@\"" }, /* OK on Solaris, AIX and Linux (THX <bryan.hogan@dstintl.com>) */
 	{ "tsh",  "-c", "--", "exec '%s' \"$@\"" }, /* AIX */
 	{ "ash",  "-c", "--", "exec '%s' \"$@\"" }, /* Linux */
-	{ "csh",  "-c", "-b", "exec '%s' $argv" }, /* AIX: No file for $0 */
-	{ "tcsh", "-c", "-b", "exec '%s' $argv" },
+	{ "csh",  "-c", "-b", "exec $argv[1]:q $argv:q" }, /* AIX: No file for $0 */
+	{ "tcsh", "-c", "-b", "exec $argv[1]:q $argv:q" },
 	{ NULL,   NULL, NULL, NULL },
 };
 
@@ -1042,6 +1115,8 @@ int eval_shell(char * text)
 	}
 	if (*ptr == '/')
 		ptr++;
+	csh_mode = (!strcmp(ptr, "csh") || !strcmp(ptr, "tcsh"))
+		&& !inlo && !lsto && !xecc && !BUSYBOXON_flag;
 	if (verbose) fprintf(stderr, "%s shll=%s\n", my_name, ptr);
 
 	for(i=0; shellsDB[i].shll; i++) {
@@ -1285,6 +1360,8 @@ int write_C(char * file, char * argv[])
 	} while (numd+=done);
 	fprintf(o, "/* End of data[] */;\n");
 	fprintf(o, "#define      %s_z	%d\n", "hide", 1<<12);
+	if (csh_mode)
+		fprintf(o, "#define SHC_CSH 1\n");
 	fprintf(o, SETUID_line, SETUID_flag);
 	fprintf(o, DEBUGEXEC_line, DEBUGEXEC_flag);
 	fprintf(o, TRACEABLE_line, TRACEABLE_flag);

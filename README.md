@@ -54,10 +54,18 @@ make
 make check
 ```
 
+With Python 3 installed, `make check` compares native and compiled C shell
+scripts under each available interpreter (`csh` and `tcsh`). It checks both
+terminal input and piped input.
+
 ## Known limitations
 
-The one (and I hope the only) limitation using shc is the _SC_ARG_MAX system configuration parameter.
-It limits the maximum length of the arguments to the exec function, limiting the maximum length of the runnable script of shc.
+When stdin is a terminal, compiled C shell scripts use `/dev/fd/15` to read
+the script from a pipe. This lets the shell parse comments as it would in a
+script file and keeps stdin available to the script.
+
+When shc passes a script as a command-line argument, the system's argument
+size limits can restrict how large the script can be.
 
 !! - CHECK YOUR RESULTS CAREFULLY BEFORE USING - !!
 
