@@ -149,6 +149,25 @@ static int MMAP2_flag = 0;
 static const char BUSYBOXON_line[] =
 "#define BUSYBOXON	%d	/* Define as 1 to enable work with busybox */\n";
 static int BUSYBOXON_flag = 0;
+static int expect_mode;
+
+/*
+ * Expect evaluates -c before it sets argv. Wait for that assignment, then
+ * take the script and its name from the first two arguments. Run at global
+ * scope and propagate errors, which Expect otherwise ignores with -c.
+ */
+static const char expect_command[] =
+"trace add variable ::argv write {apply {{args} {\\n"
+"  set ::argv [lassign $::argv script ::argv0]\\n"
+"  set ::argc [llength $::argv]\\n"
+"  info script $::argv0\\n"
+"  set rc [catch {uplevel #0 $script} result options]\\n"
+"  if {$rc == 2} {set rc [dict get $options -code]}\\n"
+"  if {$rc == 0} {exit 0}\\n"
+"  if {[dict exists $options -errorinfo]} {set result [dict get $options -errorinfo]}\\n"
+"  puts stderr $result\\n"
+"  exit 1\\n"
+"}}}";
 
 static const char * RTC[] = {
 "",
@@ -718,9 +737,16 @@ static const char * RTC[] = {
 "		varg[j++] = opts;	/* Options on 1st line of code */",
 "	if (*inlo)",
 "		varg[j++] = inlo;	/* Option introducing inline code */",
+"#ifdef SHC_EXPECT",
+"	varg[j++] = SHC_EXPECT;",
+"	varg[j++] = lsto;",
+"	varg[j++] = \"/dev/null\";	/* Expect requires a file before script arguments. */",
+"	varg[j++] = scrpt;",
+"#else",
 "	varg[j++] = scrpt;		/* The script itself */",
 "	if (*lsto)",
 "		varg[j++] = lsto;	/* Option meaning last option */",
+"#endif",
 "	i = (ret > 1) ? ret : 0;	/* Args numbering correction */",
 "	while (i < argc)",
 "		varg[j++] = argv[i++];	/* Main run-time arguments */",
@@ -992,6 +1018,7 @@ struct {
 	char * lsto;
 	char * xecc;
 } shellsDB[] = {
+	{ "expect", "-c", "--", "overlay $argv0 {*}$argv" },
 	{ "perl", "-e", "--", "exec('%s',@ARGV);" },
 	{ "rc",   "-c", "",   "builtin exec %s $*" },
 	{ "sh",   "-c", "",   "exec '%s' \"$@\"" }, /* IRIX_nvi */
@@ -1046,6 +1073,8 @@ int eval_shell(char * text)
 
 	for(i=0; shellsDB[i].shll; i++) {
 		if(!strcmp(ptr, shellsDB[i].shll)) {
+			/* A complete set of manual options keeps the generic calling convention. */
+			expect_mode = !strcmp(ptr, "expect") && (!inlo || !xecc || !lsto);
 			if (!inlo)
 				inlo = strdup(shellsDB[i].inlo);
 			if (!xecc)
@@ -1057,6 +1086,15 @@ int eval_shell(char * text)
 	if (!inlo || !xecc || !lsto) {
 		fprintf(stderr, "%s Unknown shell (%s): specify [-i][-x][-l]\n", my_name, ptr);
 		return -1;
+	}
+	if (expect_mode) {
+		if (strcmp(inlo, "-c") || strcmp(lsto, "--")) {
+			fprintf(stderr, "%s: Expect requires -i -c and -l --\n", my_name);
+			return -1;
+		}
+		/* The wrapper supplies the command file and option delimiter. */
+		if (!strcmp(opts, "-f") || !strcmp(opts, "--"))
+			*opts = '\0';
 	}
 	if (verbose) fprintf(stderr, "%s [-i]=%s\n", my_name, inlo);
 	if (verbose) fprintf(stderr, "%s [-x]=%s\n", my_name, xecc);
@@ -1291,6 +1329,8 @@ int write_C(char * file, char * argv[])
 	fprintf(o, HARDENING_line, HARDENING_flag);
     fprintf(o, BUSYBOXON_line, BUSYBOXON_flag);
 	fprintf(o, MMAP2_line, MMAP2_flag);
+	if (expect_mode)
+		fprintf(o, "#define SHC_EXPECT \"%s\"\n", expect_command);
 	for (indx = 0; RTC[indx]; indx++)
 		fprintf(o, "%s\n", RTC[indx]);
 	fflush(o);

@@ -46,6 +46,14 @@ This flag is currently in an experimental state and may not work in all systems.
 
 **Also `-H` does not work with positional parameters (yet)**
 
+## Expect scripts
+
+Use the path from `command -v expect` in the shebang, for example
+`#!/bin/expect` or `#!/usr/bin/expect -f`. Compile the script with
+`shc -f script.exp -o program`. The program requires Expect with Tcl 8.5
+or later at that path. It runs before Expect reads its startup files, so
+load any required settings in the script itself.
+
 ## Testing
 
 ```bash
