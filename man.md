@@ -19,10 +19,15 @@ Generated C source code is saved in a file with the extension `.x.c` or in a fil
 If you supply an expiration date with the `-e` option, the compiled binary will refuse to run after the date specified. 
 The message **Please contact your provider** will be displayed instead. This message can be changed with the `-m` option.
 
-You can compile any kind of shell script, but you need to supply valid `-i`, `-x` and `-l` options.
+For interpreters without built-in defaults, supply the `-i`, `-x` and `-l` options.
 
-The compiled binary will still be dependent on the shell specified in the first line of the shell code (i.e. `#!/bin/sh`),
-thus **shc** does not create completely independent binaries.
+The compiled binary still needs its interpreter. A direct shebang such as
+`#!/bin/sh` uses the path as written. For `#!/usr/bin/env bash`, **shc**
+searches the build machine's `PATH` for Bash and stores its absolute path.
+The binary uses that path even with `-r` or a different runtime `PATH`.
+
+After `/usr/bin/env` or `/bin/env`, **shc** accepts a single interpreter name.
+It rejects options such as `env -S`, variable assignments and extra arguments.
 
 **shc** itself is not a compiler such as cc, it rather encodes and encrypts a shell script and generates C source code with the added expiration capability. 
 It then uses the system compiler to compile a stripped binary which behaves exactly like the original script.

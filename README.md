@@ -7,7 +7,13 @@
 
 A generic shell script compiler. Shc takes a script, which is specified on the command line and produces C source code. The generated source code is then compiled and linked to produce a stripped binary executable.
 
-The compiled binary will still be dependent on the shell specified in the first line of the shell code (i.e shebang) (i.e. #!/bin/sh), thus shc does not create completely independent binaries.
+The compiled binary still needs its interpreter. A direct shebang such as
+`#!/bin/sh` uses the path as written. For `#!/usr/bin/env bash`, shc searches
+the build machine's `PATH` for Bash and stores its absolute path. The binary
+uses that path even with `-r` or a different runtime `PATH`.
+
+After `/usr/bin/env` or `/bin/env`, shc accepts a single interpreter name.
+It rejects options such as `env -S`, variable assignments and extra arguments.
 
 shc itself is not a compiler such as cc, it rather encodes and encrypts a shell script and generates C source code with the added expiration capability. It then uses the system compiler to compile a stripped binary which behaves exactly like the original script. Upon execution, the compiled binary will decrypt and execute the code with the shell -c option.
 

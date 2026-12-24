@@ -1008,10 +1008,64 @@ struct {
 	{ NULL,   NULL, NULL, NULL },
 };
 
+/* Bind an env shebang to one executable for both stages of the compiled
+ * program. Keep the final symlink name (e.g. sh) for shellsDB and exec. */
+static char * find_env_shell(const char * name)
+{
+	const char * path = getenv("PATH");
+	char * dirs, * dir, * next;
+
+	if (!path) {
+		fprintf(stderr, "%s: env: cannot find %s: PATH is unset\n", my_name, name);
+		return NULL;
+	}
+	dirs = strdup(path);
+	if (!dirs) {
+		perror("strdup");
+		return NULL;
+	}
+	for (dir = dirs; dir; dir = next) {
+		struct stat st;
+		char * absolute = NULL, * candidate;
+		size_t size;
+
+		next = strchr(dir, ':');
+		if (next)
+			*next++ = '\0';
+		/* Relative and empty entries refer to the compiler's cwd. */
+		if (*dir != '/') {
+			absolute = realpath(*dir ? dir : ".", NULL);
+			if (!absolute)
+				continue;
+			dir = absolute;
+		}
+		size = strlen(dir) + strlen(name) + 2;
+		candidate = malloc(size);
+		if (!candidate) {
+			perror("malloc");
+			free(absolute);
+			free(dirs);
+			return NULL;
+		}
+		snprintf(candidate, size, "%s/%s", dir, name);
+		free(absolute);
+		if (stat(candidate, &st) == 0 && S_ISREG(st.st_mode)
+		    && access(candidate, X_OK) == 0) {
+			free(dirs);
+			return candidate;
+		}
+		free(candidate);
+	}
+	free(dirs);
+	fprintf(stderr, "%s: env: %s not found in PATH\n", my_name, name);
+	return NULL;
+}
+
 int eval_shell(char * text)
 {
-	int i;
+	int i, via_env;
 	char * ptr;
+	char extra;
 
 	ptr = strchr(text, (int)'\n');
 	if (!ptr)
@@ -1021,20 +1075,35 @@ int eval_shell(char * text)
 	ptr  = malloc(i + 1);
 	shll = malloc(i + 1);
 	opts = malloc(i + 1);
-	if (!ptr || !shll || !opts)
+	if (!ptr || !shll || !opts) {
+		perror("malloc");
 		return -1;
+	}
 	strncpy(ptr, text, i);
 	ptr[i] = '\0';
 
 	*opts = '\0';
-	i = sscanf(ptr, " #!%s%s %c", shll, opts, opts);
+	i = sscanf(ptr, " #!%s%s %c", shll, opts, &extra);
+	via_env = i > 0 && (!strcmp(shll, "/usr/bin/env") || !strcmp(shll, "/bin/env"));
+	if (via_env && (i != 2 || *opts == '-' || strpbrk(opts, "/="))) {
+		fprintf(stderr, "%s: env: expected a single interpreter name\n", my_name);
+		free(ptr);
+		return -1;
+	}
 	if (i < 1 || i > 2) {
 		fprintf(stderr, "%s: invalid first line in script: %s\n", my_name, ptr);
+		free(ptr);
 		return -1;
 	}
 	free(ptr);
 
-	shll = realloc(shll, strlen(shll) + 1);
+	if (via_env) {
+		free(shll);
+		shll = find_env_shell(opts);
+		if (!shll)
+			return -1;
+		*opts = '\0';
+	}
 	ptr  = strrchr(shll, (int)'/');
 	if (!ptr) {
 		fprintf(stderr, "%s: invalid shll\n", my_name);
@@ -1062,7 +1131,6 @@ int eval_shell(char * text)
 	if (verbose) fprintf(stderr, "%s [-x]=%s\n", my_name, xecc);
 	if (verbose) fprintf(stderr, "%s [-l]=%s\n", my_name, lsto);
 
-	opts = realloc(opts, strlen(opts) + 1);
 	if (*opts && !strcmp(opts, lsto)) {
 		fprintf(stderr, "%s opts=%s : Is equal to [-l]. Removing opts\n", my_name, opts);
 		*opts = '\0';
@@ -1346,7 +1414,7 @@ void do_all(int argc, char * argv[])
 	if (!text)
 		return;
 	if (eval_shell(text))
-		return;
+		exit(1); /* eval_shell has already reported the error. */
 	if (write_C(file, argv))
 		return;
 	if (make())
