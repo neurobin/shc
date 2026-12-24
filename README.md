@@ -40,6 +40,29 @@ shc -U -f script.sh -o binary # Untraceable binary (prevent strace, ptrace etc..
 shc -H -f script.sh -o binary # Untraceable binary, does not require root (only bourne shell (sh) scripts with no parameter)
 ```
 
+### Script interpreters
+
+To choose an interpreter by path, start the script with a shebang such as
+`#!/bin/bash` or `#!/bin/sh`. Run `command -v bash` to find Bash on your
+system. If it prints `/bin/bash`, for example, use that path on the first line.
+
+```bash
+#!/bin/bash
+printf 'Hello, world!\n'
+```
+
+If `#!/usr/bin/env bash` produces `Unknown shell (env)`, use a direct path
+as shown above. Versions of shc that support this shebang look up Bash
+on `PATH` at compile time. In either case, the compiled program needs Bash
+at the selected path when it runs.
+
+Built-in defaults are available for the interpreter names `sh`, `dash`, `bash`,
+`zsh`, `bsh`, `Rsh`, `ksh`, `tsh`, `ash`, `csh`, `tcsh`, `rc`, and `perl`.
+These names are matched against the last component of the interpreter path;
+they are not a guarantee that every script or option works with every shell.
+Other interpreter names require suitable `-i`, `-x`, and `-l` options. The
+experimental `-H` mode has additional restrictions described below.
+
 ## The hardening flag -H
 
 This flag is currently in an experimental state and may not work in all systems. This flag only works for **default** shell. For example, if you compile a **bash** script with `-H` flag then the resultant executable will only work in systems where the default shell is **bash**. You may change the default shell which generally is `/bin/sh` which further is just a link to another shell like bash or dash etc.

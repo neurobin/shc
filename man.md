@@ -32,6 +32,29 @@ Unfortunately, it will not give you any speed improvement as a real C program wo
 **shc**'s main purpose is to protect your shell scripts from modification or inspection.
 You can use it if you wish to distribute your scripts but don't want them to be easily readable by other people.   
 
+# SCRIPT INTERPRETERS
+
+To choose an interpreter by path, start the script with a shebang such as
+`#!/bin/bash` or `#!/bin/sh`. Run `command -v bash` to find Bash on your
+system. If it prints `/bin/bash`, for example, use that path on the first line.
+
+```bash
+#!/bin/bash
+printf 'Hello, world!\n'
+```
+
+If `#!/usr/bin/env bash` produces `Unknown shell (env)`, use a direct path
+as shown above. Versions of **shc** that support this shebang look up Bash
+on `PATH` at compile time. In either case, the compiled program needs Bash
+at the selected path when it runs.
+
+Built-in defaults are available for the interpreter names `sh`, `dash`, `bash`,
+`zsh`, `bsh`, `Rsh`, `ksh`, `tsh`, `ash`, `csh`, `tcsh`, `rc`, and `perl`.
+These names are matched against the last component of the interpreter path;
+they are not a guarantee that every script or option works with every shell.
+Other interpreter names require suitable `-i`, `-x`, and `-l` options. The
+experimental `-H` mode has additional restrictions described under OPTIONS.
+
 # OPTIONS
 
 -e *date*
