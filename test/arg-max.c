@@ -1,4 +1,17 @@
 /* Exercise the real reader with controlled sysconf results. */
+#include <unistd.h>
+
+/* Exercise both paths independently of the host's headers and configure. */
+#undef HAVE_SYSCONF_ARG_MAX
+#undef sysconf
+#ifdef TEST_NO_ARG_MAX
+# undef _SC_ARG_MAX
+#else
+# ifndef _SC_ARG_MAX
+#  define _SC_ARG_MAX 1
+# endif
+static long test_sysconf(int name);
+#endif
 #define main shc_main
 #define sysconf test_sysconf
 #include "../src/shc.c"
@@ -9,12 +22,14 @@
 static long test_limit;
 static int test_errno;
 
-long test_sysconf(int name)
+#ifndef TEST_NO_ARG_MAX
+static long test_sysconf(int name)
 {
 	assert(name == _SC_ARG_MAX);
 	errno = test_errno;
 	return test_limit;
 }
+#endif
 
 int main(int argc, char **argv)
 {
