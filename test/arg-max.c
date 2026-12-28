@@ -1,6 +1,9 @@
 /* Exercise the real reader with controlled sysconf results. */
 #define main shc_main
 #define sysconf test_sysconf
+#include <unistd.h>
+/* Isolate the aggregate limit. large-script.sh tests the page-size query. */
+#undef _SC_PAGESIZE
 #include "../src/shc.c"
 #undef sysconf
 #undef main

@@ -119,6 +119,11 @@ static const char * help[] = {
 
 #define SIZE 4096
 
+/* The padded script is one exec argument, including its final NUL. */
+#define SCRIPT_PADDING 4096
+#define LINUX_ARG_PAGES 32
+static int split_script;
+
 static char * file;
 static char * file2;
 static char   date[21];
@@ -478,6 +483,51 @@ static const char * RTC[] = {
 "	return 0;",
 "}",
 "",
+"#if defined(__linux__) && defined(_SC_PAGESIZE) && defined(SHC_ARG_PAGES)",
+"/* Retry a rejected -c argument as smaller strings. For example, with two",
+" * parts the command is eval \"shift 2;${1}${2}\". Only script data goes into",
+" * eval. The shift restores the original positional parameters before the",
+" * first line of the script executes. */",
+"static void retry_large_script(char **args, int count, int command)",
+"{",
+"	long page = sysconf(_SC_PAGESIZE);",
+"	size_t len = (size_t)hide_z + text_z - 1;",
+"	size_t chunk, parts, k, pos;",
+"	char **retry, *cmd, *pieces;",
+"",
+"	if (page <= 0 || (size_t)page > len / SHC_ARG_PAGES) {",
+"		errno = E2BIG;",
+"		return;",
+"	}",
+"	chunk = (size_t)page * SHC_ARG_PAGES - 1;  /* Leave room for NUL. */",
+"	parts = (len - 1) / chunk + 1;",
+"	retry = calloc(count + parts + 1, sizeof(*retry));",
+"	/* Each index needs at most three decimal digits per byte of size_t. */",
+"	cmd = malloc(sizeof(\"eval \\\"shift ;\\\"\") + (parts + 1) * (3 * sizeof(size_t) + 3));",
+"	pieces = malloc(len + parts);",
+"	if (!retry || !cmd || !pieces)",
+"		return;",
+"",
+"	/* Keep the interpreter options and $0, then insert the script parts. */",
+"	memcpy(retry, args, (command + 2) * sizeof(*args));",
+"	retry[command] = cmd;",
+"	pos = sprintf(cmd, \"eval \\\"shift %zu;\", parts);",
+"	for (k = 0; k < parts; k++) {",
+"		size_t size = len > chunk ? chunk : len;",
+"		pos += sprintf(cmd + pos, \"${%zu}\", k + 1);",
+"		retry[command + 2 + k] = pieces;",
+"		memcpy(pieces, args[command] + k * chunk, size);",
+"		pieces[size] = '\\0';",
+"		pieces += size + 1;",
+"		len -= size;",
+"	}",
+"	strcpy(cmd + pos, \"\\\"\");",
+"	memcpy(retry + command + 2 + parts, args + command + 2,",
+"	       (count - command - 2) * sizeof(*args));",
+"	execvp(shll, retry);",
+"}",
+"#endif",
+"",
 "#if DEBUGEXEC",
 "void debugexec(char * sh11, int argc, char ** argv)",
 "{",
@@ -729,6 +779,11 @@ static const char * RTC[] = {
 "	debugexec(shll, j, varg);",
 "#endif",
 "	execvp(shll, varg);",
+"#if defined(__linux__) && defined(_SC_PAGESIZE) && defined(SHC_ARG_PAGES)",
+"	/* On the final invocation, the command precedes argv[0..argc-1]. */",
+"	if (errno == E2BIG && ret == 1)",
+"		retry_large_script(varg, j, j - argc - 1);",
+"#endif",
 "	return shll;",
 "}",
 "",
@@ -1044,6 +1099,11 @@ int eval_shell(char * text)
 		ptr++;
 	if (verbose) fprintf(stderr, "%s shll=%s\n", my_name, ptr);
 
+	/* Only the standard Bourne-style -c invocation assigns the next
+	 * argument to $0 and supports the shift/eval fallback. */
+	split_script = !inlo && !lsto && !xecc && !BUSYBOXON_flag && !HARDENING_flag
+		&& (!strcmp(ptr, "sh") || !strcmp(ptr, "bash") || !strcmp(ptr, "dash")
+		    || !strcmp(ptr, "ksh") || !strcmp(ptr, "zsh"));
 	for(i=0; shellsDB[i].shll; i++) {
 		if(!strcmp(ptr, shellsDB[i].shll)) {
 			if (!inlo)
@@ -1183,6 +1243,23 @@ void dump_array(FILE * o, void * ptr, char * name, int l, char * cast)
 	prnt_array(o, ptr, name, l, cast);
 }
 
+#if defined(__linux__) && defined(_SC_PAGESIZE)
+static void check_linux_arg_size(const char *file, size_t len)
+{
+	long page = sysconf(_SC_PAGESIZE);
+	size_t padded = len + SCRIPT_PADDING;
+
+	/* Linux MAX_ARG_STRLEN includes the terminating NUL. */
+	if (page > 0 && (size_t)page <= padded / LINUX_ARG_PAGES)
+		fprintf(stderr, "%s: WARNING!! %s (%zu bytes) needs %zu bytes with "
+			"padding and the terminating NUL, exceeding this Linux system's "
+			"single-argument limit of %zu bytes. %s\n",
+			my_name, file, len, padded + 1, (size_t)page * LINUX_ARG_PAGES,
+			split_script ? "The shell will receive the script in parts if needed."
+			             : "The compiled script may fail with Argument list too long.");
+}
+#endif
+
 int write_C(char * file, char * argv[])
 {
 	char pswd[256];
@@ -1213,6 +1290,11 @@ int write_C(char * file, char * argv[])
 	int indx;
 	int numd = 0;
 	int done = 0;
+
+#if defined(__linux__) && defined(_SC_PAGESIZE)
+	if (!HARDENING_flag)
+		check_linux_arg_size(file, text_z - 1);
+#endif
 
 	/* Encrypt */
 	srand((unsigned)time(NULL)^(unsigned)getpid());
@@ -1284,8 +1366,10 @@ int write_C(char * file, char * argv[])
 		} while (!done);
 	} while (numd+=done);
 	fprintf(o, "/* End of data[] */;\n");
-	fprintf(o, "#define      %s_z	%d\n", "hide", 1<<12);
+	fprintf(o, "#define      %s_z	%d\n", "hide", SCRIPT_PADDING);
 	fprintf(o, SETUID_line, SETUID_flag);
+	if (split_script)
+		fprintf(o, "#define SHC_ARG_PAGES %d\n", LINUX_ARG_PAGES);
 	fprintf(o, DEBUGEXEC_line, DEBUGEXEC_flag);
 	fprintf(o, TRACEABLE_line, TRACEABLE_flag);
 	fprintf(o, HARDENING_line, HARDENING_flag);

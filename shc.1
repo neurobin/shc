@@ -132,9 +132,25 @@ shc\ \-Hf\ myscript\ \-o\ mybinary
 .fi
 .SH LIMITATIONS
 .PP
-The maximum size of the script that could be executed once compiled is
-limited by the operating system configuration parameter
-\f[C]_SC_ARG_MAX\f[] (see sysconf(2))
+The total size of the arguments and environment is limited by
+\f[B]ARG_MAX\f[R] (see sysconf(3)).
+Comments count toward the size of the script.
+.PP
+Linux limits a single argument to 32 memory pages, including the
+terminating NUL.
+With 4 KiB pages, the 4096 bytes of padding added by shc leave room for
+126975 script bytes in one argument.
+The compiler warns when this limit is exceeded on the build system.
+.PP
+If Linux rejects an oversized script argument, the default invocations
+of \f[B]sh\f[R], \f[B]bash\f[R], \f[B]dash\f[R], \f[B]ksh\f[R] and
+\f[B]zsh\f[R] retry with the script in parts.
+The shell uses \f[B]eval\f[R] to reassemble the script and restores the
+positional parameters before running it.
+The combined size must still fit within \f[B]ARG_MAX\f[R].
+This retry is unavailable with custom interpreter options (\f[B]-i\f[R],
+\f[B]-x\f[R], \f[B]-l\f[R]), BusyBox mode (\f[B]-B\f[R]) or hardening
+(\f[B]-H\f[R]).
 .SH AUTHORS
 .PP
 Francisco Rosales <frosal@fi.upm.es>
