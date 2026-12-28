@@ -61,6 +61,20 @@ It limits the maximum length of the arguments to the exec function, limiting the
 
 !! - CHECK YOUR RESULTS CAREFULLY BEFORE USING - !!
 
+### Shell changes after a reboot or container rebuild
+
+By default, shc binds the binary to the shell file's metadata. A shell
+update, reboot or new container can change the file's identity even if
+its path and contents stay the same. If the program reports
+`script verification failed`, check that the shell is the one you expect
+and recompile the original script on the target system. Changing the
+expiration date will not fix a shell mismatch.
+
+For a binary that needs to survive those changes, build it with
+`shc -r -f script.sh -o program`. This disables the shell metadata binding.
+The target still needs a compatible system and the interpreter at the
+specified path. Any expiration date still applies.
+
 ## Links
 
 1. [Man Page](http://neurobin.github.io/shc/man.html)
