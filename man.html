@@ -77,7 +77,23 @@ code > span.er { color: #ff0000; font-weight: bold; }
 <p>Compile an untraceable binary that doesn't require root access (experimental):</p>
 <pre class="sourceCode bash"><code class="sourceCode bash"><span class="kw">shc</span> -Hf myscript -o mybinary</code></pre>
 <h1 id="limitations">LIMITATIONS</h1>
-<p>The maximum size of the script that could be executed once compiled is limited by the operating system configuration parameter <code>_SC_ARG_MAX</code> (see sysconf(2))</p>
+<p>The total size of the arguments and environment is limited by
+<strong>ARG_MAX</strong> (see sysconf(3)). Comments count toward the
+size of the script.</p>
+<p>Linux limits a single argument to 32 memory pages, including the
+terminating NUL. With 4 KiB pages, the 4096 bytes of padding added by
+shc leave room for 126975 script bytes in one argument. The compiler
+warns when this limit is exceeded on the build system.</p>
+<p>If Linux rejects an oversized script argument, the default
+invocations of <strong>sh</strong>, <strong>bash</strong>,
+<strong>dash</strong>, <strong>ksh</strong> and <strong>zsh</strong>
+retry with the script in parts. The shell uses <strong>eval</strong> to
+reassemble the script and restores the positional parameters before
+running it. The combined size must still fit within
+<strong>ARG_MAX</strong>. This retry is unavailable with custom
+interpreter options (<strong>-i</strong>, <strong>-x</strong>,
+<strong>-l</strong>), BusyBox mode (<strong>-B</strong>) or hardening
+(<strong>-H</strong>).</p>
 <h1 id="authors">AUTHORS</h1>
 <p>Francisco Rosales <script type="text/javascript">
 <!--

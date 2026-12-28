@@ -56,8 +56,15 @@ make check
 
 ## Known limitations
 
-The one (and I hope the only) limitation using shc is the _SC_ARG_MAX system configuration parameter.
-It limits the maximum length of the arguments to the exec function, limiting the maximum length of the runnable script of shc.
+Script size is measured in bytes, including comments. The system's
+`ARG_MAX` limit applies to the combined arguments and environment.
+
+Linux also limits each argument to 32 memory pages. With 4 KiB pages,
+126,975 script bytes fit in one argument after allowing for 4,096 bytes
+of padding and a terminating NUL. If the script exceeds this limit, shc
+warns at compile time. When Linux rejects the command, binaries built
+with the default `sh`, `bash`, `dash`, `ksh` or `zsh` settings retry with
+the script split across multiple arguments. The total limit still applies.
 
 !! - CHECK YOUR RESULTS CAREFULLY BEFORE USING - !!
 
